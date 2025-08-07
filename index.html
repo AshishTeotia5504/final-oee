@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compact OEE Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary-bg: #2c3e50;
+      --secondary-bg: #34495e;
+      --card-bg: #ecf0f1;
+      --text-light: #ecf0f1;
+      --text-dark: #2c3e50;
+      --oee-color: #f39c12;
+      --availability-color: #2ecc71;
+      --performance-color: #3498db;
+      --quality-color: #9b59b6;
+      --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      --border-radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: var(--primary-bg);
+      color: var(--text-light);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .dashboard {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: var(--secondary-bg);
+      padding: 20px;
+      max-width: 1000px;
+      margin: auto;
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+    }
+
+    .dashboard-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--text-light);
+      font-size: 1.8rem;
+    }
+
+    .time-display {
+      background: var(--primary-bg);
+      padding: 8px 15px;
+      border-radius: var(--border-radius);
+      font-weight: bold;
+      box-shadow: var(--shadow);
+      white-space: nowrap;
+    }
+
+    .metrics {
+      display: flex;
+      justify-content: space-around;
+      width: 100%;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .metric-card {
+      flex: 1;
+      min-width: 200px;
+      background: var(--card-bg);
+      padding: 15px;
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+      transition: transform 0.3s ease;
+      cursor: pointer;
+      will-change: transform;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .metric-card.oee {
+      border-top: 4px solid var(--oee-color);
+    }
+
+    .metric-card.availability {
+      border-top: 4px solid var(--availability-color);
+    }
+
+    .metric-card.performance {
+      border-top: 4px solid var(--performance-color);
+    }
+
+    .metric-card.quality {
+      border-top: 4px solid var(--quality-color);
+    }
+
+    .metric-title {
+      margin: 0 0 10px 0;
+      font-size: 1.1rem;
+      color: var(--text-dark);
+      font-weight: 600;
+    }
+
+    .gauge-container {
+      position: relative;
+      width: 100%;
+      height: 120px;
+      margin-bottom: 10px;
+    }
+
+    .gauge-value {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 1.8rem;
+      font-weight: bold;
+    }
+
+    .trend-container {
+      width: 100%;
+      height: 40px;
+    }
+
+    .metric-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .metric-change {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .positive {
+      color: var(--availability-color);
+    }
+
+    .negative {
+      color: #e74c3c;
+    }
+
+    .neutral {
+      color: #7f8c8d;
+    }
+
+    .metric-target {
+      font-size: 0.8rem;
+      color: #7f8c8d;
+    }
+
+    .detail-panel {
+      width: 100%;
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow);
+      color: var(--text-dark);
+      display: none;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .detail-title {
+      margin: 0;
+      font-size: 1.3rem;
+    }
+
+    .detail-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-dark);
+      padding: 5px;
+    }
+
+    .detail-content {
+      display: flex;
+      gap: 20px;
+    }
+
+    .detail-chart {
+      flex: 2;
+      min-height: 200px;
+    }
+
+    .detail-stats {
+      flex: 1;
+    }
+
+    .stat-item {
+      margin-bottom: 15px;
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      color: #7f8c8d;
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+      .metrics {
+        flex-direction: column;
+      }
+      
+      .detail-content {
+        flex-direction: column;
+      }
+      
+      .dashboard-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      
+      .time-display {
+        width: 100%;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <div class="dashboard-header">
+      <h1>OEE DASHBOARD</h1>
+      <div class="time-display" id="current-time">Loading...</div>
+    </div>
+    
+    <div class="metrics">
+      <div class="metric-card oee" data-metric="oee">
+        <h3 class="metric-title">OEE</h3>
+        <div class="gauge-container">
+          <canvas id="oeeGauge"></canvas>
+          <div class="gauge-value">77%</div>
+        </div>
+        <div class="trend-container">
+          <canvas id="oeeTrendMini"></canvas>
+        </div>
+        <div class="metric-footer">
+          <span class="metric-change positive">+2%</span>
+          <span class="metric-target">Target: 85%</span>
+        </div>
+      </div>
+      
+      <div class="metric-card availability" data-metric="availability">
+        <h3 class="metric-title">Availability</h3>
+        <div class="gauge-container">
+          <canvas id="availabilityGauge"></canvas>
+          <div class="gauge-value">66%</div>
+        </div>
+        <div class="trend-container">
+          <canvas id="availabilityTrendMini"></canvas>
+        </div>
+        <div class="metric-footer">
+          <span class="metric-change positive">+1%</span>
+          <span class="metric-target">Target: 90%</span>
+        </div>
+      </div>
+      
+      <div class="metric-card performance" data-metric="performance">
+        <h3 class="metric-title">Performance</h3>
+        <div class="gauge-container">
+          <canvas id="performanceGauge"></canvas>
+          <div class="gauge-value">81%</div>
+        </div>
+        <div class="trend-container">
+          <canvas id="performanceTrendMini"></canvas>
+        </div>
+        <div class="metric-footer">
+          <span class="metric-change neutral">0%</span>
+          <span class="metric-target">Target: 85%</span>
+        </div>
+      </div>
+      
+      <div class="metric-card quality" data-metric="quality">
+        <h3 class="metric-title">Quality</h3>
+        <div class="gauge-container">
+          <canvas id="qualityGauge"></canvas>
+          <div class="gauge-value">84%</div>
+        </div>
+        <div class="trend-container">
+          <canvas id="qualityTrendMini"></canvas>
+        </div>
+        <div class="metric-footer">
+          <span class="metric-change negative">-3%</span>
+          <span class="metric-target">Target: 95%</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="detail-panel" id="detail-panel">
+      <div class="detail-header">
+        <h3 class="detail-title" id="detail-title">OEE Details</h3>
+        <button class="detail-close" id="detail-close">&times;</button>
+      </div>
+      <div class="detail-content">
+        <div class="detail-chart">
+          <canvas id="detailTrend"></canvas>
+        </div>
+        <div class="detail-stats">
+          <div class="stat-item">
+            <div class="stat-label">Current Value</div>
+            <div class="stat-value" id="detail-current">77%</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Weekly Avg</div>
+            <div class="stat-value" id="detail-avg">75%</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Monthly High</div>
+            <div class="stat-value" id="detail-high">82%</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Monthly Low</div>
+            <div class="stat-value" id="detail-low">68%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Performance optimization - debounce function
+    function debounce(func, wait) {
+      let timeout;
+      return function() {
+        const context = this, args = arguments;
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+          func.apply(context, args);
+        }, wait);
+      };
+    }
+
+    // Update current time
+    function updateTime() {
+      const now = new Date();
+      const timeString = now.toLocaleTimeString();
+      const dateString = now.toLocaleDateString(undefined, { 
+        weekday: 'long', 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
+      document.getElementById('current-time').textContent = `${dateString} | ${timeString}`;
+    }
+    
+    // Initialize time display and update every second
+    updateTime();
+    const timeInterval = setInterval(updateTime, 1000);
+
+    // Chart configuration objects
+    const gaugeConfig = {
+      type: 'doughnut',
+      data: {
+        datasets: [{
+          data: [0, 100],
+          backgroundColor: ['', '#e0e0e0'],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: {
+          duration: 800,
+          easing: 'easeOutQuart'
+        },
+        rotation: -90,
+        circumference: 180,
+        cutout: '80%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { enabled: false },
+        }
+      }
+    };
+
+    const miniTrendConfig = {
+      type: 'line', 
+      data: {
+        labels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+        datasets: [{
+          data: [],
+          fill: true,
+          backgroundColor: '',
+          borderColor: '',
+          borderWidth: 2,
+          tension: 0.4,
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: {
+          duration: 800,
+          easing: 'easeOutQuart'
+        },
+        plugins: { 
+          legend: { display: false }, 
+          tooltip: { enabled: false } 
+        },
+        scales: {
+          x: { display: false },
+          y: { 
+            display: false,
+            min: 0,
+            max: 100
+          }
+        }
+      }  
+    };
+
+    const detailTrendConfig = {
+      type: 'line',
+      data: {
+        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Current'],
+        datasets: [{
+          label: 'Performance',
+          data: [],
+          borderColor: '',
+          backgroundColor: '',
+          borderWidth: 3,
+          tension: 0.1,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: {
+          duration: 800,
+          easing: 'easeOutQuart'
+        },
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            mode: 'index',
+            intersect: false
+          }
+        },
+        scales: {
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              callback: function(value) {
+                return value + '%';
+              }
+            }
+          }
+        }
+      }
+    };
+
+    // Metric data
+    const metricData = {
+      oee: {
+        value: 77,
+        color: '#f39c12',
+        trend: [72, 73, 75, 74, 76, 77, 78],
+        detailTrend: [70, 72, 75, 76, 77],
+        avg: 75,
+        high: 82,
+        low: 68,
+        change: '+2%',
+        target: 85
+      },
+      availability: {
+        value: 66,
+        color: '#2ecc71',
+        trend: [60, 63, 64, 65, 66, 66, 66],
+        detailTrend: [62, 63, 65, 64, 66],
+        avg: 64,
+        high: 68,
+        low: 60,
+        change: '+1%',
+        target: 90
+      },
+      performance: {
+        value: 81,
+        color: '#3498db',
+        trend: [78, 79, 80, 81, 81, 81, 81],
+        detailTrend: [78, 79, 80, 80, 81],
+        avg: 80,
+        high: 82,
+        low: 78,
+        change: '0%',
+        target: 85
+      },
+      quality: {
+        value: 84,
+        color: '#9b59b6',
+        trend: [80, 81, 82, 83, 84, 84, 49],
+        detailTrend: [82, 83, 84, 85, 84],
+        avg: 83,
+        high: 87,
+        low: 82,
+        change: '-3%',
+        target: 95
+      }
+    };
+
+    // Chart instances cache
+    const chartInstances = {
+      oeeGauge: null,
+      availabilityGauge: null,
+      performanceGauge: null,
+      qualityGauge: null,
+      oeeTrendMini: null,
+      availabilityTrendMini: null,
+      performanceTrendMini: null,
+      qualityTrendMini: null,
+      detailTrend: null
+    };
+
+    // Initialize charts with debounced resize handler
+    function initCharts() {
+      // Create gauges
+      chartInstances.oeeGauge = createGauge('oeeGauge', metricData.oee.value, metricData.oee.color);
+      chartInstances.availabilityGauge = createGauge('availabilityGauge', metricData.availability.value, metricData.availability.color);
+      chartInstances.performanceGauge = createGauge('performanceGauge', metricData.performance.value, metricData.performance.color);
+      chartInstances.qualityGauge = createGauge('qualityGauge', metricData.quality.value, metricData.quality.color);
+
+      // Create mini trends
+      chartInstances.oeeTrendMini = createMiniTrend('oeeTrendMini', metricData.oee.trend, metricData.oee.color);
+      chartInstances.availabilityTrendMini = createMiniTrend('availabilityTrendMini', metricData.availability.trend, metricData.availability.color);
+      chartInstances.performanceTrendMini = createMiniTrend('performanceTrendMini', metricData.performance.trend, metricData.performance.color);
+      chartInstances.qualityTrendMini = createMiniTrend('qualityTrendMini', metricData.quality.trend, metricData.quality.color);
+
+      // Add debounced resize handler
+      window.addEventListener('resize', debounce(handleResize, 200));
+    }
+
+    function createGauge(ctxId, value, color) {
+      const config = JSON.parse(JSON.stringify(gaugeConfig));
+      config.data.datasets[0].data = [value, 100 - value];
+      config.data.datasets[0].backgroundColor[0] = color;
+      
+      return new Chart(document.getElementById(ctxId), config);
+    }
+
+    function createMiniTrend(id, data, color) {
+      const config = JSON.parse(JSON.stringify(miniTrendConfig));
+      config.data.datasets[0].data = data;
+      config.data.datasets[0].backgroundColor = `${color}33`;
+      config.data.datasets[0].borderColor = color;
+      
+      return new Chart(document.getElementById(id), config);
+    }
+
+    function handleResize() {
+      Object.values(chartInstances).forEach(chart => {
+        if (chart) chart.resize();
+      });
+    }
+
+    // Show detail panel with optimized rendering
+    function showDetail(metric) {
+      const data = metricData[metric];
+      const detailPanel = document.getElementById('detail-panel');
+      
+      // Update detail panel content
+      document.getElementById('detail-title').textContent = `${metric.charAt(0).toUpperCase() + metric.slice(1)} Details`;
+      document.getElementById('detail-current').textContent = `${data.value}%`;
+      document.getElementById('detail-avg').textContent = `${data.avg}%`;
+      document.getElementById('detail-high').textContent = `${data.high}%`;
+      document.getElementById('detail-low').textContent = `${data.low}%`;
+      
+      // Destroy previous detail chart if it exists
+      if (chartInstances.detailTrend) {
+        chartInstances.detailTrend.destroy();
+      }
+      
+      // Create new detail chart
+      const config = JSON.parse(JSON.stringify(detailTrendConfig));
+      config.data.datasets[0].data = data.detailTrend;
+      config.data.datasets[0].borderColor = data.color;
+      config.data.datasets[0].backgroundColor = `${data.color}33`;
+      
+      chartInstances.detailTrend = new Chart(document.getElementById('detailTrend'), config);
+      
+      // Show panel with animation
+      detailPanel.style.display = 'block';
+      detailPanel.style.animation = 'fadeIn 0.3s ease';
+    }
+
+    // Close detail panel
+    document.getElementById('detail-close').addEventListener('click', function() {
+      const detailPanel = document.getElementById('detail-panel');
+      detailPanel.style.animation = 'fadeOut 0.3s ease';
+      setTimeout(() => {
+        detailPanel.style.display = 'none';
+      }, 300);
+    });
+
+    // Add optimized click events to metric cards
+    document.querySelectorAll('.metric-card').forEach(card => {
+      card.addEventListener('click', function() {
+        const metric = this.getAttribute('data-metric');
+        showDetail(metric);
+      });
+    });
+
+    // Initialize everything when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+      // Use requestAnimationFrame for smoother initial rendering
+      requestAnimationFrame(() => {
+        initCharts();
+        
+        // Simulate data updates with optimized performance
+        setInterval(function() {
+          // Only update one random metric at a time
+          const metrics = ['oee', 'availability', 'performance', 'quality'];
+          const randomMetric = metrics[Math.floor(Math.random() * metrics.length)];
+          const change = (Math.random() * 2 - 1); // Random change between -1 and +1
+          
+          // Update the data
+          metricData[randomMetric].value = Math.min(100, Math.max(0, 
+            Math.round(metricData[randomMetric].value + change)));
+          
+          // Update the gauge with animation
+          if (chartInstances[`${randomMetric}Gauge`]) {
+            chartInstances[`${randomMetric}Gauge`].data.datasets[0].data = [
+              metricData[randomMetric].value, 
+              100 - metricData[randomMetric].value
+            ];
+            chartInstances[`${randomMetric}Gauge`].update();
+          }
+          
+          // Update the displayed value
+          document.querySelector(`.metric-card[data-metric="${randomMetric}"] .gauge-value`).textContent = 
+            `${metricData[randomMetric].value}%`;
+        }, 5000); // Update every 5 seconds instead of continuously
+      });
+    });
+
+    // Clean up on page unload
+    window.addEventListener('beforeunload', function() {
+      clearInterval(timeInterval);
+      Object.values(chartInstances).forEach(chart => {
+        if (chart) chart.destroy();
+      });
+    });
+  </script>
+</body>
+</html>
